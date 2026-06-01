@@ -186,12 +186,27 @@ def run_dashboard(args: argparse.Namespace) -> None:
     logger.info("启动仪表板模式")
     logger.info("=" * 50)
     
+    # Streamlit需要通过streamlit run命令启动
+    import subprocess
+    
+    dashboard_path = Path(__file__).parent / "web_dashboard.py"
+    
+    # 构建streamlit命令
+    cmd = ["streamlit", "run", str(dashboard_path)]
+    
+    # 添加可选参数
+    if args.port:
+        cmd.extend(["--server.port", str(args.port)])
+    if args.theme:
+        cmd.extend(["--theme.base", args.theme])
+    
+    logger.info(f"执行命令: {' '.join(cmd)}")
+    
     try:
-        from web_dashboard import main as dashboard_main
-        dashboard_main()
-    except ImportError as e:
-        logger.error(f"无法启动仪表板: {e}")
-        print("请确保已安装streamlit: pip install streamlit")
+        subprocess.run(cmd, check=False)
+    except FileNotFoundError:
+        logger.error("streamlit未安装")
+        print("请安装streamlit: pip install streamlit")
         sys.exit(1)
 
 
@@ -305,6 +320,13 @@ def create_parser() -> argparse.ArgumentParser:
         type=int,
         default=8501,
         help="仪表板端口"
+    )
+    dashboard_parser.add_argument(
+        "--theme", "-t",
+        type=str,
+        default=None,
+        choices=["light", "dark"],
+        help="仪表板主题"
     )
     
     return parser
