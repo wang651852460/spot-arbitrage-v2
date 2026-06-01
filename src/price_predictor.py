@@ -37,9 +37,9 @@ try:
     import torch.nn as nn
     from torch.utils.data import Dataset, DataLoader
     TORCH_AVAILABLE = True
-except ImportError:
+except (ImportError, OSError) as e:
     TORCH_AVAILABLE = False
-    logger.warning("torch未安装，LSTM模型不可用")
+    logger.warning(f"torch不可用: {e}")
 
 from config import ConfigManager, get_config_manager, PricePredictionConfig
 
