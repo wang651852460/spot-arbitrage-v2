@@ -191,8 +191,8 @@ def run_dashboard(args: argparse.Namespace) -> None:
     
     dashboard_path = Path(__file__).parent / "web_dashboard.py"
     
-    # 构建streamlit命令
-    cmd = ["streamlit", "run", str(dashboard_path)]
+    # 构建streamlit命令 - 使用python -m streamlit确保在当前环境中运行
+    cmd = [sys.executable, "-m", "streamlit", "run", str(dashboard_path)]
     
     # 添加可选参数
     if args.port:
@@ -201,6 +201,9 @@ def run_dashboard(args: argparse.Namespace) -> None:
         cmd.extend(["--theme.base", args.theme])
     
     logger.info(f"执行命令: {' '.join(cmd)}")
+    print(f"\n启动Streamlit仪表板...")
+    print(f"浏览器访问: http://localhost:{args.port or 8501}")
+    print("按 Ctrl+C 停止\n")
     
     try:
         subprocess.run(cmd, check=False)
