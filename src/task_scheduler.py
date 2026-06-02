@@ -472,6 +472,7 @@ class TaskScheduler:
     任务调度器
     
     统一管理多种调度算法，提供调度优化接口。
+    支持阿里云1小时保护期对调度的影响。
     """
     
     def __init__(self, config_manager: Optional[ConfigManager] = None):
@@ -485,6 +486,9 @@ class TaskScheduler:
         # 当前调度方案
         self.current_plan: Optional[SchedulePlan] = None
         self.last_schedule_time: Optional[datetime] = None
+        
+        # 阿里云保护期配置（小时）
+        self.alibaba_protection_hours = 1  # 阿里云1小时保护期
     
     def schedule(self, tasks: List[TaskRequirement],
                 available_instances: List[InstanceConfig],
@@ -550,6 +554,16 @@ class TaskScheduler:
         interval = timedelta(minutes=self.config.rescheduling_interval_minutes)
         if datetime.now() - self.last_schedule_time > interval:
             return True
+        
+        # 阿里云保护期检查：如果当前方案中有阿里云实例且在保护期内，不重调度
+        if self.current_plan:
+            for alloc in self.current_plan.allocations:
+                if (alloc.provider == CloudProvider.ALIBABA and 
+                    self.alibaba_protection_hours > 0):
+                    elapsed = (datetime.now() - self.last_schedule_time).total_seconds() / 3600
+                    if elapsed < self.alibaba_protection_hours:
+                        logger.debug("阿里云实例在保护期内，跳过重调度")
+                        return False
         
         return False
     

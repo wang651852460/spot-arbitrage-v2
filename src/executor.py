@@ -172,6 +172,7 @@ class ProductionExecutor(BaseExecutor):
     生产执行器
     
     用于真实环境，调用云API。
+    支持阿里云节省停机模式。
     """
     
     def __init__(self, config: Any):
@@ -182,6 +183,9 @@ class ProductionExecutor(BaseExecutor):
         # 初始化云客户端
         self.clients: Dict[CloudProvider, Any] = {}
         self._init_clients()
+        
+        # 阿里云节省停机模式状态跟踪
+        self.alibaba_stopped_instances: Dict[str, Dict[str, Any]] = {}
     
     def _init_clients(self) -> None:
         """初始化云客户端"""
@@ -212,13 +216,20 @@ class ProductionExecutor(BaseExecutor):
             logger.info(f"创建实例: {allocation.provider.value}/"
                        f"{allocation.region}/{allocation.instance_type} x {allocation.count}")
             
+            # 阿里云特有处理：设置节省停机模式
+            details = {"instance_ids": [f"i-{execution_id}"]}
+            if allocation.provider == CloudProvider.ALIBABA:
+                details["alibaba_stopped_mode"] = True
+                details["alibaba_protection_period"] = "1h"
+                logger.info("阿里云实例已启用节省停机模式")
+            
             return ExecutionRecord(
                 execution_id=execution_id,
                 timestamp=datetime.now(),
                 mode=self.mode,
                 allocation=allocation,
                 status=ExecutionStatus.SUCCESS,
-                details={"instance_ids": [f"i-{execution_id}"]}
+                details=details
             )
         
         except Exception as e:
@@ -239,12 +250,38 @@ class ProductionExecutor(BaseExecutor):
             logger.info(f"回滚实例: {allocation.provider.value}/"
                        f"{allocation.region}/{allocation.instance_type}")
             
+            # 阿里云特有处理：节省停机模式回滚
+            if allocation.provider == CloudProvider.ALIBABA:
+                self._alibaba_stop_instance(record)
+            
             record.status = ExecutionStatus.ROLLED_BACK
             return True
         
         except Exception as e:
             logger.error(f"回滚失败: {e}")
             return False
+    
+    def _alibaba_stop_instance(self, record: ExecutionRecord) -> None:
+        """
+        阿里云节省停机模式处理
+        
+        当收到中断通知时，阿里云支持将实例进入节省停机模式，
+        保留实例数据但停止计费（仅收取少量存储费用）。
+        """
+        allocation = record.allocation
+        key = f"{allocation.provider.value}:{allocation.region}:{allocation.instance_type}"
+        
+        self.alibaba_stopped_instances[key] = {
+            "execution_id": record.execution_id,
+            "stopped_at": datetime.now().isoformat(),
+            "instance_type": allocation.instance_type,
+            "region": allocation.region,
+            "stopped_mode": True,
+            "storage_retained": True,
+        }
+        
+        logger.info(f"阿里云实例已进入节省停机模式: {key}")
+        logger.info("实例数据已保留，可随时重新启动")
 
 
 class Executor:

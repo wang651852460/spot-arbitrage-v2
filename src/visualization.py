@@ -313,6 +313,72 @@ class Visualizer:
         
         fig.update_layout(height=800, showlegend=False)
         return fig
+    
+    def plot_provider_comparison(self, df: pd.DataFrame,
+                                save_path: Optional[str] = None) -> Any:
+        """
+        绘制云服务商价格对比图
+        
+        Args:
+            df: 价格数据DataFrame（需包含provider, spot_price, savings_percent列）
+            save_path: 保存路径
+            
+        Returns:
+            图表对象
+        """
+        if not MATPLOTLIB_AVAILABLE:
+            logger.warning("matplotlib未安装")
+            return None
+        
+        fig, axes = plt.subplots(1, 2, figsize=(14, 6), dpi=self.dpi)
+        
+        # 云服务商颜色映射
+        provider_colors = {
+            'aws': '#FF9900',
+            'azure': '#0078D4',
+            'gcp': '#4285F4',
+            'alibaba': '#FF6A00',
+        }
+        
+        # 按云服务商分组绘制价格分布
+        for provider in df['provider'].unique():
+            provider_data = df[df['provider'] == provider]
+            color = provider_colors.get(provider, '#333333')
+            label = provider.upper()
+            
+            # 价格箱线图
+            prices = provider_data['spot_price'].dropna()
+            if len(prices) > 0:
+                axes[0].boxplot(prices.values, positions=[list(df['provider'].unique()).index(provider)],
+                               labels=[label], patch_artist=True,
+                               boxprops=dict(facecolor=color, alpha=0.7))
+        
+        axes[0].set_title('Spot Price Distribution by Provider')
+        axes[0].set_ylabel('Price')
+        axes[0].grid(True, alpha=0.3)
+        
+        # 节省百分比对比
+        if 'savings_percent' in df.columns:
+            for provider in df['provider'].unique():
+                provider_data = df[df['provider'] == provider]
+                color = provider_colors.get(provider, '#333333')
+                axes[1].hist(provider_data['savings_percent'].dropna(), 
+                           alpha=0.5, label=provider.upper(), color=color, bins=20)
+        
+        axes[1].set_title('Savings Distribution by Provider')
+        axes[1].set_xlabel('Savings (%)')
+        axes[1].set_ylabel('Frequency')
+        axes[1].legend()
+        axes[1].grid(True, alpha=0.3)
+        
+        plt.tight_layout()
+        
+        if save_path:
+            Path(save_path).parent.mkdir(parents=True, exist_ok=True)
+            plt.savefig(save_path, format=self.save_format, dpi=self.dpi)
+            logger.info(f"云服务商对比图已保存到: {save_path}")
+        
+        return fig
 
 
 if __name__ == "__main__":

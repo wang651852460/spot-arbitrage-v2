@@ -260,6 +260,7 @@ class InterruptionAnalyzer:
     中断分析器
     
     综合分析中断风险，提供实时预警。
+    支持多云服务商，包括阿里云的5分钟中断通知和1小时保护期。
     """
     
     def __init__(self, config_manager: Optional[ConfigManager] = None):
@@ -273,6 +274,34 @@ class InterruptionAnalyzer:
         # 风险缓存
         self.risk_cache: Dict[str, InterruptionRisk] = {}
         self.cache_timestamp: Optional[datetime] = None
+        
+        # 各云服务商中断参数配置
+        self.provider_interruption_params = {
+            CloudProvider.AWS: {
+                'notice_minutes': 2,       # AWS 2分钟中断通知
+                'protection_hours': 0,     # AWS无保护期
+                'detection_interval': 1,    # 检测频率（分钟）
+                'base_survival_24h': 0.95, # 24小时基础生存概率
+            },
+            CloudProvider.AZURE: {
+                'notice_minutes': 30,      # Azure 30秒通知（按分钟计约0.5）
+                'protection_hours': 0,
+                'detection_interval': 5,
+                'base_survival_24h': 0.96,
+            },
+            CloudProvider.GCP: {
+                'notice_minutes': 30,      # GCP 30秒通知
+                'protection_hours': 0,
+                'detection_interval': 1,
+                'base_survival_24h': 0.94,
+            },
+            CloudProvider.ALIBABA: {
+                'notice_minutes': 5,       # 阿里云5分钟中断通知
+                'protection_hours': 1,     # 阿里云1小时保护期（可选）
+                'detection_interval': 5,    # 每5分钟检测一次
+                'base_survival_24h': 0.96, # 生存概率较高（保护期加持）
+            },
+        }
     
     def add_interruption_events(self, events: List[InterruptionEvent]) -> None:
         """添加中断事件到历史记录"""
@@ -416,6 +445,20 @@ class InterruptionAnalyzer:
         # 计算风险评分（0-1）
         base_risk = daily_prob
         
+        # 云服务商特定因子
+        provider_params = self.provider_interruption_params.get(
+            provider, self.provider_interruption_params[CloudProvider.AWS]
+        )
+        
+        # 保护期因子：阿里云有1小时保护期，保护期内不中断
+        protection_factor = 1.0
+        if provider_params['protection_hours'] > 0:
+            # 如果实例运行时间在保护期内，风险降低
+            protection_factor = 0.3  # 保护期内风险大幅降低
+        
+        # 中断通知时间因子：通知时间越长，应对时间越充分
+        notice_factor = 1.0 - min(0.3, provider_params['notice_minutes'] / 20)
+        
         # 时间因子
         hour = current_time.hour
         time_factor = 1.0
@@ -438,7 +481,8 @@ class InterruptionAnalyzer:
             history_factor = 0.7
         
         # 综合风险评分
-        risk_score = min(1.0, base_risk * time_factor * price_factor * history_factor)
+        risk_score = min(1.0, base_risk * time_factor * price_factor * 
+                        history_factor * protection_factor * notice_factor)
         
         # 确定预警级别
         if risk_score < 0.2:
@@ -464,7 +508,11 @@ class InterruptionAnalyzer:
                 "time_factor": time_factor,
                 "price_factor": price_factor,
                 "history_factor": history_factor,
-                "base_risk": base_risk
+                "base_risk": base_risk,
+                "protection_factor": protection_factor,
+                "notice_factor": notice_factor,
+                "notice_minutes": provider_params['notice_minutes'],
+                "protection_hours": provider_params['protection_hours'],
             }
         )
         

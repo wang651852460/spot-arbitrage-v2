@@ -464,6 +464,7 @@ class RiskManager:
     风险管理器
     
     统一管理所有风险相关功能。
+    支持阿里云特定的风险参数（保护期降低风险、节省停机模式降低损失）。
     """
     
     def __init__(self, config_manager: Optional[ConfigManager] = None):
@@ -494,6 +495,38 @@ class RiskManager:
         
         # 历史收益数据（用于VaR计算）
         self.returns_history: List[float] = []
+        
+        # 各云服务商风险参数
+        self.provider_risk_params = {
+            CloudProvider.AWS: {
+                'risk_multiplier': 1.0,       # 基准风险乘数
+                'interruption_notice': 2,     # 2分钟通知
+                'protection_period': 0,       # 无保护期
+                'stopped_mode': False,        # 无节省停机模式
+                'max_discount': 0.9,          # 最大折扣90%
+            },
+            CloudProvider.AZURE: {
+                'risk_multiplier': 0.95,
+                'interruption_notice': 1,
+                'protection_period': 0,
+                'stopped_mode': False,
+                'max_discount': 0.8,
+            },
+            CloudProvider.GCP: {
+                'risk_multiplier': 1.05,
+                'interruption_notice': 1,
+                'protection_period': 0,
+                'stopped_mode': False,
+                'max_discount': 0.85,
+            },
+            CloudProvider.ALIBABA: {
+                'risk_multiplier': 0.85,      # 阿里云风险较低（保护期+长通知）
+                'interruption_notice': 5,     # 5分钟通知
+                'protection_period': 1,       # 1小时保护期
+                'stopped_mode': True,          # 支持节省停机模式
+                'max_discount': 0.9,          # 折扣10%-100%
+            },
+        }
     
     def set_capital(self, capital: float) -> None:
         """设置总资金"""
@@ -636,6 +669,54 @@ class RiskManager:
             return RiskLevel.MEDIUM
         
         return RiskLevel.LOW
+    
+    def get_provider_risk_adjustment(self, provider: CloudProvider) -> float:
+        """
+        获取云服务商的风险调整系数
+        
+        Args:
+            provider: 云服务商
+            
+        Returns:
+            风险调整系数（<1表示风险较低，>1表示风险较高）
+        """
+        params = self.provider_risk_params.get(
+            provider, self.provider_risk_params[CloudProvider.AWS]
+        )
+        return params['risk_multiplier']
+    
+    def check_alibaba_stopped_mode_eligibility(self, position: Position) -> Dict[str, Any]:
+        """
+        检查阿里云节省停机模式的适用性
+        
+        阿里云特有功能：当中断发生时，可以将实例进入节省停机模式，
+        保留数据但停止计算计费，降低损失。
+        
+        Args:
+            position: 仓位信息
+            
+        Returns:
+            节省停机模式适用性分析
+        """
+        if position.provider != CloudProvider.ALIBABA:
+            return {"eligible": False, "reason": "仅阿里云支持节省停机模式"}
+        
+        params = self.provider_risk_params[CloudProvider.ALIBABA]
+        
+        # 计算潜在节省
+        current_cost = position.count * position.current_price
+        storage_cost = current_cost * 0.05  # 存储费用约为计算费用的5%
+        potential_savings = current_cost - storage_cost
+        
+        return {
+            "eligible": True,
+            "reason": "阿里云支持节省停机模式",
+            "current_hourly_cost": current_cost,
+            "storage_hourly_cost": storage_cost,
+            "potential_hourly_savings": potential_savings,
+            "protection_period_hours": params['protection_period'],
+            "interruption_notice_minutes": params['interruption_notice'],
+        }
     
     def _generate_recommendations(self, risk_level: RiskLevel,
                                   div_analysis: Dict[str, Any],

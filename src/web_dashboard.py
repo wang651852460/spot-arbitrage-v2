@@ -98,6 +98,7 @@ class Dashboard:
             st.success("✅ AWS连接: 正常")
             st.success("✅ Azure连接: 正常")
             st.warning("⚠️ GCP连接: 配置中")
+            st.info("🔵 阿里云连接: 已启用")
     
     def _show_price_monitor(self) -> None:
         """显示价格监控页面"""
@@ -106,14 +107,15 @@ class Dashboard:
         # 云服务商选择
         providers = st.multiselect(
             "选择云服务商",
-            ["AWS", "Azure", "GCP"],
+            ["AWS", "Azure", "GCP", "阿里云"],
             default=["AWS"]
         )
         
         # 实例类型选择
         instance_types = st.multiselect(
             "选择实例类型",
-            ["m5.large", "m5.xlarge", "c5.large", "p3.2xlarge"],
+            ["m5.large", "m5.xlarge", "c5.large", "p3.2xlarge",
+             "ecs.c7.large", "ecs.g7.large", "ecs.c8y.large"],
             default=["m5.large"]
         )
         
@@ -212,6 +214,16 @@ class Dashboard:
             st.text_input("Project ID")
             st.file_uploader("上传凭证文件")
         
+        with st.expander("阿里云配置"):
+            st.text_input("Access Key ID", type="password")
+            st.text_input("Access Key Secret", type="password")
+            st.selectbox("默认区域", ["cn-hangzhou", "cn-shanghai", "cn-beijing", 
+                                       "cn-shenzhen", "cn-hongkong", "ap-southeast-1",
+                                       "us-west-1", "us-east-1", "eu-central-1"])
+            st.selectbox("货币", ["CNY", "USD"])
+            st.checkbox("启用节省停机模式", value=True)
+            st.selectbox("保护期", ["无保护期", "1小时"])
+        
         # 保存按钮
         if st.button("保存配置"):
             st.success("配置已保存！")
@@ -224,7 +236,8 @@ class Dashboard:
         
         return {
             "AWS m5.large": list(np.random.normal(0.05, 0.005, 24)),
-            "Azure D2s_v3": list(np.random.normal(0.06, 0.006, 24))
+            "Azure D2s_v3": list(np.random.normal(0.06, 0.006, 24)),
+            "阿里云 ecs.c7.large": list(np.random.normal(0.26, 0.02, 24)),
         }
     
     def _generate_sample_price_table(self) -> Any:
@@ -232,12 +245,12 @@ class Dashboard:
         import pandas as pd
         
         return pd.DataFrame({
-            "云服务商": ["AWS", "Azure", "GCP"],
-            "区域": ["us-east-1", "eastus", "us-central1"],
-            "实例类型": ["m5.large", "D2s_v3", "n1-standard-2"],
-            "Spot价格": [0.052, 0.061, 0.048],
-            "按需价格": [0.096, 0.096, 0.095],
-            "节省比例": ["45.8%", "36.5%", "49.5%"]
+            "云服务商": ["AWS", "Azure", "GCP", "阿里云"],
+            "区域": ["us-east-1", "eastus", "us-central1", "cn-hangzhou"],
+            "实例类型": ["m5.large", "D2s_v3", "n1-standard-2", "ecs.c7.large"],
+            "Spot价格": [0.052, 0.061, 0.048, 0.26],
+            "按需价格": [0.096, 0.096, 0.095, 0.35],
+            "节省比例": ["45.8%", "36.5%", "49.5%", "25.7%"]
         })
     
     def _generate_sample_positions(self) -> Any:
@@ -245,13 +258,13 @@ class Dashboard:
         import pandas as pd
         
         return pd.DataFrame({
-            "云服务商": ["AWS", "AWS", "Azure"],
-            "区域": ["us-east-1", "us-west-2", "eastus"],
-            "实例类型": ["m5.large", "m5.xlarge", "D2s_v3"],
-            "数量": [3, 2, 2],
-            "入场价格": [0.05, 0.10, 0.06],
-            "当前价格": [0.052, 0.098, 0.061],
-            "盈亏": [0.006, -0.004, 0.002]
+            "云服务商": ["AWS", "AWS", "Azure", "阿里云"],
+            "区域": ["us-east-1", "us-west-2", "eastus", "cn-hangzhou"],
+            "实例类型": ["m5.large", "m5.xlarge", "D2s_v3", "ecs.c7.large"],
+            "数量": [3, 2, 2, 4],
+            "入场价格": [0.05, 0.10, 0.06, 0.26],
+            "当前价格": [0.052, 0.098, 0.061, 0.25],
+            "盈亏": [0.006, -0.004, 0.002, -0.04]
         })
     
     def _generate_sample_returns(self) -> Any:

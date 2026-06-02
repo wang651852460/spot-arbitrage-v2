@@ -99,6 +99,10 @@ class Backtester:
         equity_curve = []
         trades = []
         
+        # 阿里云保护期跟踪（用于模拟保护期内的稳定收益）
+        alibaba_protection_active = False
+        alibaba_protection_start = None
+        
         # 简化回测逻辑
         for timestamp in pd.date_range(start, end, freq='H'):
             current_data = price_data[price_data['timestamp'] <= timestamp]
@@ -109,6 +113,13 @@ class Backtester:
             # 计算当前收益（简化）
             avg_savings = current_data['savings_percent'].mean()
             hourly_return = avg_savings / 100 * 0.01  # 假设每小时1%的资金周转
+            
+            # 阿里云保护期调整：保护期内收益更稳定
+            alibaba_data = current_data[current_data['provider'] == 'alibaba']
+            if len(alibaba_data) > 0 and alibaba_protection_active:
+                # 保护期内阿里云实例不中断，收益更稳定
+                alibaba_savings = alibaba_data['savings_percent'].mean()
+                hourly_return = hourly_return * 0.9 + alibaba_savings / 100 * 0.01 * 0.1
             
             capital *= (1 + hourly_return)
             
@@ -166,7 +177,9 @@ class Backtester:
             metrics={
                 'avg_savings': price_data['savings_percent'].mean(),
                 'max_savings': price_data['savings_percent'].max(),
-                'min_savings': price_data['savings_percent'].min()
+                'min_savings': price_data['savings_percent'].min(),
+                'alibaba_avg_savings': price_data[price_data['provider'] == 'alibaba']['savings_percent'].mean()
+                                        if 'alibaba' in price_data['provider'].values else 0.0,
             }
         )
         

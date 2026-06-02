@@ -103,6 +103,30 @@ class GCPConfig:
 
 
 @dataclass
+class AlibabaConfig:
+    """阿里云配置"""
+    enabled: bool = True
+    access_key_id: Optional[str] = None
+    access_key_secret: Optional[str] = None
+    region_id: str = "cn-hangzhou"
+    regions: List[str] = field(default_factory=lambda: [
+        "cn-hangzhou", "cn-shanghai", "cn-beijing", "cn-shenzhen",
+        "cn-hongkong", "ap-southeast-1", "us-west-1", "us-east-1",
+        "eu-central-1"
+    ])
+    # 中断通知时间（分钟）
+    interruption_notice_minutes: int = 5
+    # 保护期选项（小时），0表示无保护期
+    protection_period_hours: int = 0
+    # 检测频率（分钟）
+    detection_interval_minutes: int = 5
+    # 货币：中国站CNY，国际站USD
+    currency: str = "CNY"
+    # 节省停机模式（阿里云特有功能）
+    enable_stopped_mode: bool = True
+
+
+@dataclass
 class InstanceConfig:
     """实例配置"""
     name: str
@@ -304,6 +328,7 @@ class AppConfig:
     aws: AWSConfig = field(default_factory=AWSConfig)
     azure: AzureConfig = field(default_factory=AzureConfig)
     gcp: GCPConfig = field(default_factory=GCPConfig)
+    alibaba: AlibabaConfig = field(default_factory=AlibabaConfig)
     strategy: StrategyConfig = field(default_factory=StrategyConfig)
     visualization: VisualizationConfig = field(default_factory=VisualizationConfig)
     dashboard: DashboardConfig = field(default_factory=DashboardConfig)
@@ -371,6 +396,16 @@ class ConfigManager:
             InstanceConfig("n1-highmem-2", CloudProvider.GCP, InstanceType.INTEL, 2, 13.0, baseline_price=0.118, max_spot_price=0.6),
             InstanceConfig("n1-highcpu-4", CloudProvider.GCP, InstanceType.INTEL, 4, 3.6, baseline_price=0.071, max_spot_price=0.4),
             InstanceConfig("a2-highgpu-1g", CloudProvider.GCP, InstanceType.GPU, 12, 85.0, 1, "A100", 2.939, 10.0),
+
+            # 阿里云ECS实例
+            InstanceConfig("ecs.c7.large", CloudProvider.ALIBABA, InstanceType.INTEL, 2, 4.0, baseline_price=0.35, max_spot_price=0.2),
+            InstanceConfig("ecs.g7.large", CloudProvider.ALIBABA, InstanceType.INTEL, 2, 8.0, baseline_price=0.45, max_spot_price=0.25),
+            InstanceConfig("ecs.r7.large", CloudProvider.ALIBABA, InstanceType.INTEL, 2, 16.0, baseline_price=0.55, max_spot_price=0.3),
+            InstanceConfig("ecs.c7.xlarge", CloudProvider.ALIBABA, InstanceType.INTEL, 4, 8.0, baseline_price=0.70, max_spot_price=0.4),
+            InstanceConfig("ecs.g7.xlarge", CloudProvider.ALIBABA, InstanceType.INTEL, 4, 16.0, baseline_price=0.90, max_spot_price=0.5),
+            InstanceConfig("ecs.r7.xlarge", CloudProvider.ALIBABA, InstanceType.INTEL, 4, 32.0, baseline_price=1.10, max_spot_price=0.6),
+            InstanceConfig("ecs.c8y.large", CloudProvider.ALIBABA, InstanceType.ARM, 2, 4.0, baseline_price=0.28, max_spot_price=0.15),
+            InstanceConfig("ecs.g8y.large", CloudProvider.ALIBABA, InstanceType.ARM, 2, 8.0, baseline_price=0.36, max_spot_price=0.2),
         ]
         self.config.instances = default_instances
     
@@ -436,6 +471,13 @@ class ConfigManager:
             for key, value in gcp_dict.items():
                 if hasattr(self.config.gcp, key):
                     setattr(self.config.gcp, key, value)
+        
+        # 更新阿里云配置
+        if 'alibaba' in config_dict:
+            alibaba_dict = config_dict['alibaba']
+            for key, value in alibaba_dict.items():
+                if hasattr(self.config.alibaba, key):
+                    setattr(self.config.alibaba, key, value)
         
         # 更新策略配置
         if 'strategy' in config_dict:
@@ -518,6 +560,14 @@ class ConfigManager:
             self.config.gcp.project_id = os.getenv('GCP_PROJECT_ID')
         if os.getenv('GOOGLE_APPLICATION_CREDENTIALS'):
             self.config.gcp.credentials_path = os.getenv('GOOGLE_APPLICATION_CREDENTIALS')
+        
+        # 阿里云凭证
+        if os.getenv('ALIBABA_ACCESS_KEY_ID'):
+            self.config.alibaba.access_key_id = os.getenv('ALIBABA_ACCESS_KEY_ID')
+        if os.getenv('ALIBABA_ACCESS_KEY_SECRET'):
+            self.config.alibaba.access_key_secret = os.getenv('ALIBABA_ACCESS_KEY_SECRET')
+        if os.getenv('ALIBABA_DEFAULT_REGION'):
+            self.config.alibaba.region_id = os.getenv('ALIBABA_DEFAULT_REGION')
         
         # 调试模式
         if os.getenv('DEBUG'):
@@ -667,6 +717,7 @@ if __name__ == "__main__":
     print(f"实例数量: {len(config.instances)}")
     print(f"AWS实例: {len(config_manager.get_instances_by_provider(CloudProvider.AWS))}")
     print(f"GPU实例: {len(config_manager.get_instances_by_type(InstanceType.GPU))}")
+    print(f"阿里云实例: {len(config_manager.get_instances_by_provider(CloudProvider.ALIBABA))}")
     
     # 保存默认配置
     config_manager.save_to_yaml("config/default_config.yaml")

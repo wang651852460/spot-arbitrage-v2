@@ -47,6 +47,15 @@ except ImportError:
     GCP_AVAILABLE = False
     logger.warning("google-cloud-compute未安装，GCP API功能不可用")
 
+# 尝试导入阿里云SDK
+try:
+    from alibabacloud_ecs20140526.client import Client as EcsClient
+    from alibabacloud_tea_openapi import models as open_api_models
+    ALIBABA_AVAILABLE = True
+except ImportError:
+    ALIBABA_AVAILABLE = False
+    logger.warning("alibabacloud-ecs-sdk未安装，阿里云API功能不可用")
+
 from config import (
     ConfigManager, CloudProvider, InstanceConfig, 
     get_config_manager, AppConfig
@@ -312,6 +321,7 @@ class SimulatedDataSource(BaseDataSource):
             CloudProvider.AWS: {'mean_discount': 0.6, 'volatility': 0.15, 'trend': -0.001},
             CloudProvider.AZURE: {'mean_discount': 0.55, 'volatility': 0.12, 'trend': -0.0005},
             CloudProvider.GCP: {'mean_discount': 0.65, 'volatility': 0.18, 'trend': -0.0015},
+            CloudProvider.ALIBABA: {'mean_discount': 0.25, 'volatility': 0.13, 'trend': -0.0008},
         }
         
         # 中断率配置（每小时）
@@ -319,6 +329,7 @@ class SimulatedDataSource(BaseDataSource):
             CloudProvider.AWS: 0.02,
             CloudProvider.AZURE: 0.015,
             CloudProvider.GCP: 0.025,
+            CloudProvider.ALIBABA: 0.018,
         }
     
     def is_available(self) -> bool:
@@ -611,6 +622,101 @@ class GCPDataSource(BaseDataSource):
         return []
 
 
+class AlibabaCloudDataSource(BaseDataSource):
+    """
+    阿里云数据源
+    
+    通过阿里云ECS API获取Spot价格和中断数据。
+    API: DescribeSpotPriceHistory, DescribeSpotAdvice, DescribePrice
+    """
+    
+    def __init__(self, config: Any):
+        super().__init__(CloudProvider.ALIBABA, config)
+        self.client = None
+        self._init_client()
+    
+    def _init_client(self) -> None:
+        """初始化阿里云ECS客户端"""
+        if not ALIBABA_AVAILABLE:
+            return
+        
+        try:
+            config = open_api_models.Config(
+                access_key_id=self.config.access_key_id,
+                access_key_secret=self.config.access_key_secret,
+                region_id=self.config.region_id
+            )
+            self.client = EcsClient(config)
+            logger.info("阿里云ECS客户端初始化成功")
+        except Exception as e:
+            logger.error(f"阿里云ECS客户端初始化失败: {e}")
+            self.client = None
+    
+    def is_available(self) -> bool:
+        """检查阿里云客户端是否可用"""
+        return ALIBABA_AVAILABLE and self.client is not None
+    
+    def fetch_spot_prices(self, region: str, instance_type: str,
+                         start_time: datetime, end_time: datetime) -> List[SpotPriceData]:
+        """
+        从阿里云获取Spot价格历史
+        
+        使用DescribeSpotPriceHistory API
+        """
+        if not self.is_available():
+            logger.warning("阿里云客户端不可用，返回空列表")
+            return []
+        
+        try:
+            # 调用DescribeSpotPriceHistory API
+            from alibabacloud_ecs20140526 import models as ecs_models
+            
+            request = ecs_models.DescribeSpotPriceHistoryRequest(
+                region_id=region,
+                instance_type=instance_type,
+                start_time=start_time.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                end_time=end_time.strftime('%Y-%m-%dT%H:%M:%SZ')
+            )
+            
+            response = self.client.describe_spot_price_history(request)
+            
+            prices = []
+            currency = self.config.currency
+            
+            for item in (response.body.spot_price_historys or []):
+                # 阿里云价格单位为元/小时，转换为统一格式
+                spot_price = float(item.spot_price)
+                on_demand_price = spot_price / (1 - 0.25)  # 估算按需价格
+                
+                prices.append(SpotPriceData(
+                    timestamp=datetime.strptime(item.timestamp, '%Y-%m-%dT%H:%M:%SZ')
+                                   if hasattr(item, 'timestamp') else datetime.now(),
+                    provider=CloudProvider.ALIBABA,
+                    region=region,
+                    instance_type=instance_type,
+                    spot_price=spot_price,
+                    on_demand_price=on_demand_price,
+                    availability_zone=item.zone_id if hasattr(item, 'zone_id') else None
+                ))
+            
+            return prices
+        
+        except Exception as e:
+            logger.error(f"获取阿里云Spot价格失败: {e}")
+            return []
+    
+    def fetch_interruption_history(self, region: str, instance_type: str,
+                                   start_time: datetime, end_time: datetime) -> List[InterruptionEvent]:
+        """
+        阿里云中断历史数据
+        
+        阿里云不提供直接的中断历史API，需要通过操作审计等间接获取。
+        返回空列表。
+        """
+        logger.warning("阿里云中断历史API不可用，返回空列表")
+        return []
+
+
 class DataQualityChecker:
     """
     数据质量检查器
@@ -789,6 +895,18 @@ class DataCollector:
                     CloudProvider.GCP, self.config
                 )
                 logger.info("GCP使用模拟数据源")
+        
+        # 阿里云
+        if self.config.alibaba.enabled:
+            alibaba_source = AlibabaCloudDataSource(self.config.alibaba)
+            if alibaba_source.is_available():
+                self.data_sources[CloudProvider.ALIBABA] = alibaba_source
+                logger.info("阿里云数据源已添加")
+            else:
+                self.data_sources[CloudProvider.ALIBABA] = SimulatedDataSource(
+                    CloudProvider.ALIBABA, self.config
+                )
+                logger.info("阿里云使用模拟数据源")
     
     def collect_spot_prices(self, provider: CloudProvider, region: str, instance_type: str,
                            start_time: datetime, end_time: datetime,
@@ -899,6 +1017,8 @@ class DataCollector:
                     regions = self.config.azure.regions
                 elif provider == CloudProvider.GCP:
                     regions = self.config.gcp.regions
+                elif provider == CloudProvider.ALIBABA:
+                    regions = self.config.alibaba.regions
                 
                 for region in regions[:3]:  # 限制区域数量以加快采集
                     try:

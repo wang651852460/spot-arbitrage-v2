@@ -73,6 +73,33 @@ gcp:
     - "asia-east1"
     - "asia-southeast1"
 
+# 阿里云配置
+alibaba:
+  enabled: true
+  access_key_id: null
+  access_key_secret: null
+  region_id: "cn-hangzhou"
+  regions:
+    - "cn-hangzhou"
+    - "cn-shanghai"
+    - "cn-beijing"
+    - "cn-shenzhen"
+    - "cn-hongkong"
+    - "ap-southeast-1"
+    - "us-west-1"
+    - "us-east-1"
+    - "eu-central-1"
+  # 中断通知时间（分钟），阿里云5分钟
+  interruption_notice_minutes: 5
+  # 保护期选项（小时），0表示无保护期，阿里云可选1小时
+  protection_period_hours: 1
+  # 检测频率（分钟）
+  detection_interval_minutes: 5
+  # 货币：中国站CNY，国际站USD
+  currency: "CNY"
+  # 节省停机模式（阿里云特有功能）
+  enable_stopped_mode: true
+
 # 策略配置
 strategy:
   name: "SpotArbitrageV2"
