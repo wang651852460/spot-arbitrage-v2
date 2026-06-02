@@ -54,7 +54,8 @@ class Dashboard:
         # 侧边栏导航
         page = st.sidebar.radio(
             "导航",
-            ["概览", "价格监控", "策略状态", "回测结果", "配置"]
+            ["概览", "价格监控", "策略状态", "回测结果", "配置"],
+            key="nav_radio"
         )
         
         if page == "概览":
@@ -108,7 +109,8 @@ class Dashboard:
         providers = st.multiselect(
             "选择云服务商",
             ["AWS", "Azure", "GCP", "阿里云"],
-            default=["AWS"]
+            default=["AWS"],
+            key="price_providers"
         )
         
         # 实例类型选择
@@ -116,7 +118,8 @@ class Dashboard:
             "选择实例类型",
             ["m5.large", "m5.xlarge", "c5.large", "p3.2xlarge",
              "ecs.c7.large", "ecs.g7.large", "ecs.c8y.large"],
-            default=["m5.large"]
+            default=["m5.large"],
+            key="price_instance_types"
         )
         
         # 价格图表占位符
@@ -139,12 +142,12 @@ class Dashboard:
         col1, col2 = st.columns(2)
         
         with col1:
-            st.slider("最大Spot比例", 0.0, 1.0, 0.8)
-            st.slider("止损阈值", 1.0, 5.0, 2.0)
+            st.slider("最大Spot比例", 0.0, 1.0, 0.8, key="max_spot_ratio")
+            st.slider("止损阈值", 1.0, 5.0, 2.0, key="stop_loss")
         
         with col2:
-            st.slider("最小分散度", 0.0, 1.0, 0.6)
-            st.selectbox("优化方法", ["线性规划", "遗传算法", "贪心算法"])
+            st.slider("最小分散度", 0.0, 1.0, 0.6, key="min_diversity")
+            st.selectbox("优化方法", ["线性规划", "遗传算法", "贪心算法"], key="opt_method")
         
         # 当前持仓
         st.subheader("当前持仓")
@@ -201,28 +204,28 @@ class Dashboard:
         st.subheader("云服务商配置")
         
         with st.expander("AWS配置"):
-            st.text_input("Access Key ID", type="password")
-            st.text_input("Secret Access Key", type="password")
-            st.text_input("默认区域", value="us-east-1")
+            st.text_input("Access Key ID", type="password", key="aws_access_key")
+            st.text_input("Secret Access Key", type="password", key="aws_secret_key")
+            st.text_input("默认区域", value="us-east-1", key="aws_region")
         
         with st.expander("Azure配置"):
-            st.text_input("Subscription ID")
-            st.text_input("Tenant ID")
-            st.text_input("Client ID")
+            st.text_input("Subscription ID", key="azure_subscription")
+            st.text_input("Tenant ID", key="azure_tenant")
+            st.text_input("Client ID", key="azure_client")
         
         with st.expander("GCP配置"):
-            st.text_input("Project ID")
-            st.file_uploader("上传凭证文件")
+            st.text_input("Project ID", key="gcp_project")
+            st.file_uploader("上传凭证文件", key="gcp_credentials")
         
         with st.expander("阿里云配置"):
-            st.text_input("Access Key ID", type="password")
-            st.text_input("Access Key Secret", type="password")
+            st.text_input("Access Key ID", type="password", key="alibaba_access_key")
+            st.text_input("Access Key Secret", type="password", key="alibaba_secret_key")
             st.selectbox("默认区域", ["cn-hangzhou", "cn-shanghai", "cn-beijing", 
                                        "cn-shenzhen", "cn-hongkong", "ap-southeast-1",
-                                       "us-west-1", "us-east-1", "eu-central-1"])
-            st.selectbox("货币", ["CNY", "USD"])
-            st.checkbox("启用节省停机模式", value=True)
-            st.selectbox("保护期", ["无保护期", "1小时"])
+                                       "us-west-1", "us-east-1", "eu-central-1"], key="alibaba_region")
+            st.selectbox("货币", ["CNY", "USD"], key="alibaba_currency")
+            st.checkbox("启用节省停机模式", value=True, key="alibaba_stopped_mode")
+            st.selectbox("保护期", ["无保护期", "1小时"], key="alibaba_protection")
         
         # 保存按钮
         if st.button("保存配置"):
