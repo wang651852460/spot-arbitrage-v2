@@ -15,6 +15,16 @@ database:
   cache_path: "data/cache.db"
   max_connections: 10
   timeout: 30
+  # TimescaleDB配置（可选，启用后将替代SQLite缓存）
+  timescale:
+    enabled: true
+    host: "8.130.120.7"
+    port: 5432
+    database: "spot_arbitrage"
+    user: "postgres"
+    password: 123456
+    ssl_mode: "prefer"
+    connect_timeout: 10
 
 # 日志配置
 logging:
@@ -76,8 +86,8 @@ gcp:
 # 阿里云配置
 alibaba:
   enabled: true
-  access_key_id: null
-  access_key_secret: null
+  access_key_id: ${ALIBABA_ACCESS_KEY_ID}
+  access_key_secret: ${ALIBABA_ACCESS_KEY_SECRET}
   region_id: "cn-hangzhou"
   regions:
     - "cn-hangzhou"

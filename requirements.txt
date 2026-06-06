@@ -1,5 +1,5 @@
-# 核心依赖（纯Python，无需编译）
-numpy>=1.21.0
+# 核心依赖（使用预编译wheel，无需C编译器）
+numpy==1.26.4
 pandas>=1.3.0
 scipy>=1.7.0
 scikit-learn>=1.0.0

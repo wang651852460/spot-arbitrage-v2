@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spot Arbitrage V2 - Web回测平台</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+        }
+
+        .card-title {
+            font-size: 1.4em;
+            color: #333;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title .icon {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 8px;
+            font-size: 0.95em;
+        }
+
+        .form-group input,
+        .form-group select {
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1em;
+            transition: all 0.3s;
+            background: #fafafa;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-group input[type="number"] {
+            width: 100%;
+        }
+
+        .btn {
+            padding: 14px 32px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: #f5f5f5;
+            color: #555;
+        }
+
+        .btn-secondary:hover {
+            background: #e8e8e8;
+        }
+
+        .actions {
+            display: flex;
+            gap: 15px;
+            margin-top: 25px;
+            flex-wrap: wrap;
+        }
+
+        .progress-container {
+            display: none;
+            margin-top: 25px;
+            padding: 20px;
+            background: linear-gradient(135deg, #f5f7fa, #e4e8ec);
+            border-radius: 12px;
+        }
+
+        .progress-container.active {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 12px;
+            background: #e0e0e0;
+            border-radius: 6px;
+            overflow: hidden;
+            margin: 15px 0;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 6px;
+            transition: width 0.5s ease;
+            width: 0%;
+        }
+
+        .progress-text {
+            text-align: center;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .results-container {
+            display: none;
+            margin-top: 25px;
+        }
+
+        .results-container.active {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .metric-card {
+            background: linear-gradient(135deg, #f5f7fa, #e4e8ec);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            transition: transform 0.3s;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-3px);
+        }
+
+        .metric-value {
+            font-size: 2em;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .metric-value.positive {
+            color: #10b981;
+        }
+
+        .metric-value.negative {
+            color: #ef4444;
+        }
+
+        .metric-label {
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .detail-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .detail-table th,
+        .detail-table td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .detail-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .detail-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .alert {
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .alert.active {
+            display: flex;
+        }
+
+        .alert-success {
+            background: #d1fae5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        .alert-info {
+            background: #dbeafe;
+            color: #1e40af;
+            border: 1px solid #bfdbfe;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .report-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            text-decoration: none;
+            border-radius: 10px;
+            font-weight: 600;
+            transition: all 0.3s;
+            margin-top: 15px;
+        }
+
+        .report-link:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+        }
+
+        .footer {
+            text-align: center;
+            color: rgba(255,255,255,0.7);
+            margin-top: 30px;
+            font-size: 0.9em;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            .metrics-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Spot Arbitrage V2</h1>
+            <p>云实例套利策略 Web 回测平台</p>
+        </div>
+
+        <div id="alertBox" class="alert"></div>
+
+        <div class="card">
+            <div class="card-title">
+                <div class="icon">&#9881;</div>
+                回测配置
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="provider">云服务商</label>
+                    <select id="provider">
+                        <option value="alibaba">阿里云</option>
+                        <option value="aws">AWS</option>
+                        <option value="all">全部</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="days">回测天数</label>
+                    <input type="number" id="days" value="7" min="1" max="365">
+                </div>
+                <div class="form-group">
+                    <label for="startDate">开始日期（可选）</label>
+                    <input type="date" id="startDate">
+                </div>
+                <div class="form-group">
+                    <label for="endDate">结束日期（可选）</label>
+                    <input type="date" id="endDate">
+                </div>
+                <div class="form-group">
+                    <label for="initialCapital">初始资金 (USD)</label>
+                    <input type="number" id="initialCapital" value="10000" min="1000" step="1000">
+                </div>
+                <div class="form-group">
+                    <label for="instanceType">实例类型偏好</label>
+                    <select id="instanceType">
+                        <option value="">全部类型</option>
+                        <option value="cpu">CPU 优化</option>
+                        <option value="gpu">GPU 加速</option>
+                        <option value="memory">内存优化</option>
+                    </select>
+                </div>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="runBtn" onclick="runBacktest()">
+                    <span>&#9658;</span> 开始回测
+                </button>
+                <button class="btn btn-secondary" onclick="resetForm()">
+                    <span>&#8634;</span> 重置
+                </button>
+            </div>
+
+            <div id="progressContainer" class="progress-container">
+                <div class="progress-text">正在执行回测，请稍候...</div>
+                <div class="progress-bar">
+                    <div class="progress-bar-fill" id="progressBar"></div>
+                </div>
+                <div class="progress-text" id="progressText">0%</div>
+            </div>
+        </div>
+
+        <div class="card results-container" id="resultsContainer">
+            <div class="card-title">
+                <div class="icon">&#128200;</div>
+                回测结果
+            </div>
+            <div class="metrics-grid" id="metricsGrid">
+            </div>
+            <h3 style="margin: 20px 0 10px; color: #333;">详细指标</h3>
+            <table class="detail-table">
+                <thead>
+                    <tr>
+                        <th>指标</th>
+                        <th>数值</th>
+                    </tr>
+                </thead>
+                <tbody id="detailTableBody">
+                </tbody>
+            </table>
+            <div id="reportLinkContainer"></div>
+        </div>
+
+        <div class="footer">
+            <p>Spot Arbitrage V2 &copy; 2026 | 多云计算成本优化策略回测系统</p>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '';
+        let currentTaskId = null;
+        let pollInterval = null;
+
+        // 页面加载时设置默认日期
+        document.addEventListener('DOMContentLoaded', () => {
+            const today = new Date();
+            const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+            document.getElementById('endDate').value = today.toISOString().split('T')[0];
+            document.getElementById('startDate').value = weekAgo.toISOString().split('T')[0];
+        });
+
+        function showAlert(message, type = 'info') {
+            const alertBox = document.getElementById('alertBox');
+            alertBox.className = `alert alert-${type} active`;
+            alertBox.innerHTML = message;
+            setTimeout(() => {
+                alertBox.classList.remove('active');
+            }, 5000);
+        }
+
+        function setProgress(percent) {
+            const bar = document.getElementById('progressBar');
+            const text = document.getElementById('progressText');
+            bar.style.width = percent + '%';
+            text.textContent = percent + '%';
+        }
+
+        async function runBacktest() {
+            const btn = document.getElementById('runBtn');
+            const progressContainer = document.getElementById('progressContainer');
+            const resultsContainer = document.getElementById('resultsContainer');
+
+            // 获取参数
+            const provider = document.getElementById('provider').value;
+            const days = parseInt(document.getElementById('days').value);
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const initialCapital = parseFloat(document.getElementById('initialCapital').value);
+
+            // 验证
+            if (!days || days < 1) {
+                showAlert('请输入有效的回测天数', 'error');
+                return;
+            }
+            if (!initialCapital || initialCapital < 1000) {
+                showAlert('初始资金至少为 1000 USD', 'error');
+                return;
+            }
+
+            // 禁用按钮
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> 回测中...';
+            progressContainer.classList.add('active');
+            resultsContainer.classList.remove('active');
+            setProgress(0);
+
+            try {
+                const params = {
+                    provider: provider,
+                    days: days,
+                    initial_capital: initialCapital
+                };
+
+                if (startDate) params.start_date = startDate;
+                if (endDate) params.end_date = endDate;
+
+                const response = await fetch(`${API_BASE}/api/backtest`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(params)
+                });
+
+                const data = await response.json();
+
+                if (data.task_id) {
+                    currentTaskId = data.task_id;
+                    showAlert(`回测任务已启动 (ID: ${currentTaskId})`, 'success');
+                    startPolling(currentTaskId);
+                } else {
+                    throw new Error(data.error || '启动回测失败');
+                }
+            } catch (error) {
+                showAlert('启动回测失败: ' + error.message, 'error');
+                btn.disabled = false;
+                btn.innerHTML = '<span>&#9658;</span> 开始回测';
+                progressContainer.classList.remove('active');
+            }
+        }
+
+        function startPolling(taskId) {
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                progress += Math.random() * 15;
+                if (progress > 90) progress = 90;
+                setProgress(Math.floor(progress));
+            }, 1000);
+
+            pollInterval = setInterval(async () => {
+                try {
+                    const response = await fetch(`${API_BASE}/api/task/${taskId}`);
+                    const data = await response.json();
+
+                    if (data.status === 'completed') {
+                        clearInterval(pollInterval);
+                        clearInterval(progressInterval);
+                        setProgress(100);
+                        setTimeout(() => {
+                            displayResults(data.result);
+                            document.getElementById('progressContainer').classList.remove('active');
+                            const btn = document.getElementById('runBtn');
+                            btn.disabled = false;
+                            btn.innerHTML = '<span>&#9658;</span> 开始回测';
+                        }, 500);
+                    } else if (data.status === 'failed') {
+                        clearInterval(pollInterval);
+                        clearInterval(progressInterval);
+                        showAlert('回测失败: ' + (data.error || '未知错误'), 'error');
+                        document.getElementById('progressContainer').classList.remove('active');
+                        const btn = document.getElementById('runBtn');
+                        btn.disabled = false;
+                        btn.innerHTML = '<span>&#9658;</span> 开始回测';
+                    }
+                } catch (error) {
+                    console.error('轮询错误:', error);
+                }
+            }, 2000);
+        }
+
+        function displayResults(result) {
+            const container = document.getElementById('resultsContainer');
+            const metricsGrid = document.getElementById('metricsGrid');
+            const detailTableBody = document.getElementById('detailTableBody');
+            const reportLinkContainer = document.getElementById('reportLinkContainer');
+
+            // 关键指标卡片
+            const metrics = [
+                { label: '总收益率', value: result.total_return_pct + '%', positive: result.total_return_pct > 0, negative: result.total_return_pct < 0 },
+                { label: '年化收益', value: result.annualized_return + '%', positive: result.annualized_return > 0 },
+                { label: '最大回撤', value: result.max_drawdown + '%', negative: result.max_drawdown > 0 },
+                { label: '夏普比率', value: result.sharpe_ratio.toFixed(2), positive: result.sharpe_ratio > 1 },
+                { label: '波动率', value: result.volatility + '%' },
+                { label: '胜率', value: result.win_rate + '%', positive: result.win_rate > 50 },
+                { label: '盈亏比', value: result.profit_factor.toFixed(2), positive: result.profit_factor > 1 },
+                { label: '交易次数', value: result.num_trades }
+            ];
+
+            metricsGrid.innerHTML = metrics.map(m => `
+                <div class="metric-card">
+                    <div class="metric-value ${m.positive ? 'positive' : ''} ${m.negative ? 'negative' : ''}">${m.value}</div>
+                    <div class="metric-label">${m.label}</div>
+                </div>
+            `).join('');
+
+            // 详细指标表格
+            const details = [
+                { label: '回测期间', value: `${result.start_date} 至 ${result.end_date}` },
+                { label: '初始资金', value: '$' + result.initial_capital.toLocaleString() },
+                { label: '最终资金', value: '$' + result.final_capital.toLocaleString() },
+                { label: '总收益', value: '$' + (result.final_capital - result.initial_capital).toFixed(2) }
+            ];
+
+            // 添加其他指标
+            if (result.metrics) {
+                Object.entries(result.metrics).forEach(([key, value]) => {
+                    const labelMap = {
+                        'avg_savings': '平均节省',
+                        'max_savings': '最大节省',
+                        'min_savings': '最小节省',
+                        'alibaba_avg_savings': '阿里云平均节省'
+                    };
+                    details.push({
+                        label: labelMap[key] || key,
+                        value: typeof value === 'number' ? value.toFixed(2) : value
+                    });
+                });
+            }
+
+            detailTableBody.innerHTML = details.map(d => `
+                <tr>
+                    <td>${d.label}</td>
+                    <td><strong>${d.value}</strong></td>
+                </tr>
+            `).join('');
+
+            // 报告链接
+            if (result.report_path) {
+                reportLinkContainer.innerHTML = `
+                    <a href="${result.report_path}" class="report-link" target="_blank">
+                        <span>&#128196;</span> 查看完整报告
+                    </a>
+                `;
+            }
+
+            container.classList.add('active');
+            showAlert('回测完成！', 'success');
+        }
+
+        function resetForm() {
+            document.getElementById('provider').value = 'alibaba';
+            document.getElementById('days').value = '7';
+            document.getElementById('initialCapital').value = '10000';
+            document.getElementById('instanceType').value = '';
+
+            const today = new Date();
+            const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+            document.getElementById('endDate').value = today.toISOString().split('T')[0];
+            document.getElementById('startDate').value = weekAgo.toISOString().split('T')[0];
+
+            document.getElementById('resultsContainer').classList.remove('active');
+            document.getElementById('progressContainer').classList.remove('active');
+
+            if (pollInterval) {
+                clearInterval(pollInterval);
+            }
+        }
+    </script>
+</body>
+</html>

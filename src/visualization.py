@@ -113,7 +113,7 @@ class Visualizer:
         return fig
     
     def _plot_price_trends_plotly(self, df: pd.DataFrame,
-                                  save_path: Optional[str] = None) -> go.Figure:
+                                  save_path: Optional[str] = None):
         """使用plotly绘制价格趋势"""
         fig = make_subplots(rows=2, cols=1, 
                            subplot_titles=('Spot Price Trends', 'Savings Percentage'))

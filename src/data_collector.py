@@ -671,11 +671,19 @@ class AlibabaCloudDataSource(BaseDataSource):
             # 调用DescribeSpotPriceHistory API
             from alibabacloud_ecs20140526 import models as ecs_models
             
+            # 阿里云要求 end_time 必须小于当前时间（UTC），提前5分钟确保合规
+            from datetime import timezone
+            now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+            effective_end_time = end_time if end_time < now_utc - timedelta(minutes=5) else now_utc - timedelta(minutes=5)
+            # 确保 start_time < end_time
+            effective_start_time = start_time if start_time < effective_end_time else effective_end_time - timedelta(hours=1)
+            
             request = ecs_models.DescribeSpotPriceHistoryRequest(
                 region_id=region,
                 instance_type=instance_type,
-                start_time=start_time.strftime('%Y-%m-%dT%H:%M:%SZ'),
-                end_time=end_time.strftime('%Y-%m-%dT%H:%M:%SZ')
+                network_type="vpc",
+                start_time=effective_start_time.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                end_time=effective_end_time.strftime('%Y-%m-%dT%H:%M:%SZ')
             )
             
             response = self.client.describe_spot_price_history(request)
@@ -683,7 +691,19 @@ class AlibabaCloudDataSource(BaseDataSource):
             prices = []
             currency = self.config.currency
             
-            for item in (response.body.spot_price_historys or []):
+            # 兼容不同版本的SDK响应格式
+            spot_prices = []
+            if hasattr(response.body, 'spot_price_historys') and response.body.spot_price_historys:
+                spot_prices = response.body.spot_price_historys
+            elif hasattr(response.body, 'spot_prices') and response.body.spot_prices:
+                # 新SDK版本: body.spot_prices.spot_price_type 是列表
+                sp = response.body.spot_prices
+                if hasattr(sp, 'spot_price_type') and sp.spot_price_type:
+                    spot_prices = sp.spot_price_type
+                elif hasattr(sp, '__iter__'):
+                    spot_prices = sp
+            
+            for item in spot_prices:
                 # 阿里云价格单位为元/小时，转换为统一格式
                 spot_price = float(item.spot_price)
                 on_demand_price = spot_price / (1 - 0.25)  # 估算按需价格

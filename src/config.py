@@ -43,11 +43,25 @@ class StrategyMode(Enum):
 
 
 @dataclass
+class TimescaleDBConfig:
+    """TimescaleDB配置"""
+    enabled: bool = False
+    host: str = "localhost"
+    port: int = 5432
+    database: str = "spot_arbitrage"
+    user: str = "postgres"
+    password: Optional[str] = None
+    ssl_mode: str = "prefer"
+    connect_timeout: int = 10
+
+
+@dataclass
 class DatabaseConfig:
     """数据库配置"""
     cache_path: str = "data/cache.db"
     max_connections: int = 10
     timeout: int = 30
+    timescale: TimescaleDBConfig = field(default_factory=TimescaleDBConfig)
 
 
 @dataclass
@@ -441,7 +455,12 @@ class ConfigManager:
         if 'database' in config_dict:
             db_dict = config_dict['database']
             for key, value in db_dict.items():
-                if hasattr(self.config.database, key):
+                if key == 'timescale' and isinstance(value, dict):
+                    # 特殊处理TimescaleDB嵌套配置
+                    for ts_key, ts_value in value.items():
+                        if hasattr(self.config.database.timescale, ts_key):
+                            setattr(self.config.database.timescale, ts_key, ts_value)
+                elif hasattr(self.config.database, key):
                     setattr(self.config.database, key, value)
         
         # 更新日志配置
