@@ -112,14 +112,15 @@ class Backtester:
             
             # 计算当前收益（简化）
             avg_savings = current_data['savings_percent'].mean()
-            hourly_return = avg_savings / 100 * 0.01  # 假设每小时1%的资金周转
+            # 每小时收益 = 平均节省比例 * 资金利用率(假设10%) / 每年小时数
+            hourly_return = (avg_savings / 100) * 0.10 / (24 * 365)
             
             # 阿里云保护期调整：保护期内收益更稳定
             alibaba_data = current_data[current_data['provider'] == 'alibaba']
             if len(alibaba_data) > 0 and alibaba_protection_active:
                 # 保护期内阿里云实例不中断，收益更稳定
                 alibaba_savings = alibaba_data['savings_percent'].mean()
-                hourly_return = hourly_return * 0.9 + alibaba_savings / 100 * 0.01 * 0.1
+                hourly_return = hourly_return * 0.9 + (alibaba_savings / 100) * 0.10 / (24 * 365) * 0.1
             
             capital *= (1 + hourly_return)
             
