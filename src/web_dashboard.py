@@ -608,9 +608,10 @@ class Dashboard:
         st.markdown("""
         <style>
             [data-testid="stMetric"] {
-                background-color: #f8f9fa;
+                border: 1px solid rgba(128, 128, 128, 0.2);
                 border-radius: 10px;
                 padding: 15px;
+                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
             }
         </style>
         """, unsafe_allow_html=True)
